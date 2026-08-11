@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Maruf hishab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
+
+  <style>
+    :root {
+      --bg-primary: #0a0a0c;
+      --bg-secondary: #12121a;
+      --bg-card: #1a1a24;
+      --bg-elevated: #22222e;
+      --gold: #d4af37;
+      --gold-light: #f0d78c;
+      --gold-dark: #a68b2a;
+      --text-primary: #f5f5f7;
+      --text-secondary: #a0a0b0;
+      --text-muted: #6b6b7b;
+      --success: #2ecc71;
+      --danger: #e74c3c;
+      --border: rgba(212, 175, 55, 0.15);
+      --shadow: 0 8px 32px rgba(0,0,0,0.4);
+      --radius: 16px;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      background-image: 
+        radial-gradient(ellipse at 20% 0%, rgba(212,175,55,0.08) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 100%, rgba(212,175,55,0.05) 0%, transparent 50%);
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 20px 80px;
+    }
+
+    /* Header */
+    header {
+      text-align: center;
+      padding: 40px 0 30px;
+      position: relative;
+    }
+
+    header::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 80px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    }
+
+    .logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 2.4rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--gold-light), var(--gold), var(--gold-dark));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      font-weight: 300;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .datetime-display {
+      margin-top: 16px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .datetime-display span {
+      color: var(--gold);
+      font-weight: 500;
+    }
+
+    /* Balance Cards */
+    .balance-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin: 36px 0 28px;
+    }
+
+    .balance-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .balance-card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow);
+    }
+
+    .balance-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--gold-dark), var(--gold), var(--gold-light));
+    }
+
+    .balance-card .label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 6px;
+    }
+
+    .balance-card .amount {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.85rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .balance-card.income .amount { color: var(--success); }
+    .balance-card.expense .amount { color: var(--danger); }
+    .balance-card.net .amount { color: var(--gold); }
+
+    /* Action Buttons */
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 36px;
+    }
+
+    @media (max-width: 700px) {
+      .actions { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .action-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 12px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.25s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .action-btn:hover {
+      border-color: var(--gold);
+      background: var(--bg-elevated);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(212,175,55,0.12);
+    }
+
+    .action-btn .icon {
+      font-size: 1.8rem;
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .action-btn.plus .icon { color: var(--success); }
+    .action-btn.minus .icon { color: var(--danger); }
+
+    .action-btn .title {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .action-btn .desc {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Section */
+    .section-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.35rem;
+      color: var(--gold);
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, var(--border), transparent);
+    }
+
+    /* Filters */
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+      align-items: center;
+    }
+
+    .filter-btn {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .filter-btn:hover, .filter-btn.active {
+      background: rgba(212,175,55,0.15);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .date-filter {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .date-filter:focus {
+      border-color: var(--gold);
+    }
+
+    /* Transaction List */
+    .tx-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tx-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 14px;
+      align-items: start;
+      transition: border-color 0.2s;
+    }
+
+    .tx-card:hover {
+      border-color: rgba(212,175,55,0.35);
+    }
+
+    .tx-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+
+    .tx-icon.in { background: rgba(46,204,113,0.12); color: var(--success); }
+    .tx-icon.out { background: rgba(231,76,60,0.12); color: var(--danger); }
+
+    .tx-details h4 {
+      font-size: 0.95rem;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .tx-details .meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+    }
+
+    .tx-details .meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tx-amount {
+      text-align: right;
+      font-family: 'Playfair Display', serif;
+      font-size: 1.15rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .tx-amount.in { color: var(--success); }
+    .tx-amount.out { color: var(--danger); }
+
+    .tx-time {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+      text-align: right;
+    }
+
+    .tx-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .tx-actions button {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .tx-actions button:hover {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .tx-actions button.delete:hover {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+    }
+
+    .empty-state .icon {
+      font-size: 3rem;
+      margin-bottom: 12px;
+      opacity: 0.4;
+    }
+
+    /* Expert Button */
+    .expert-section {
+      margin-top: 40px;
+      text-align: center;
+      padding: 30px;
+      background: linear-gradient(135deg, rgba(212,175,55,0.08), rgba(212,175,55,0.02));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .expert-btn {
+      background: linear-gradient(135deg, var(--gold-dark), var(--gold), var(--gold-light));
+      color: #0a0a0c;
+      border: none;
+      padding: 16px 48px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      border-radius: 50px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 20px rgba(212,175,55,0.3);
+      font-family: 'Inter', sans-serif;
+    }
+
+    .expert-btn:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 8px 30px rgba(212,175,55,0.45);
+    }
+
+    .expert-btn:active {
+      transform: scale(0.98);
+    }
+
+    .expert-hint {
+      margin-top: 12px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.3s ease;
+      padding: 20px;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+      transform: translateY(20px) scale(0.96);
+      transition: transform 0.3s ease;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+
+    .modal-overlay.active .modal {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-header {
+      padding: 22px 24px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-header h3 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.25rem;
+      color: var(--gold);
+    }
+
+    .modal-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.5rem;
+      cursor: pointer;
+      line-height: 1;
+      padding: 4px;
+      transition: color 0.2s;
+    }
+
+    .modal-close:hover { color: var(--text-primary); }
+
+    .modal-body {
+      padding: 20px 24px 28px;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+      border-color: var(--gold);
+    }
+
+    .form-group textarea {
+      resize: vertical;
+      min-height: 70px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .submit-btn {
+      width: 100%;
+      background: linear-gradient(135deg, var(--gold-dark), var(--gold));
+      color: #0a0a0c;
+      border: none;
+      padding: 14px;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: all 0.25s;
+      letter-spacing: 0.5px;
+    }
+
+    .submit-btn:hover {
+      box-shadow: 0 4px 18px rgba(212,175,55,0.35);
+      transform: translateY(-1px);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--bg-elevated);
+      border: 1px solid var(--gold);
+      color: var(--text-primary);
+      padding: 14px 28px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      z-index: 2000;
+      opacity: 0;
+      transition: all 0.35s ease;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Day group */
+    .day-group {
+      margin-bottom: 28px;
+    }
+
+    .day-header {
+      font-size: 0.85rem;
+      color: var(--gold);
+      font-weight: 500;
+      margin-bottom: 12px;
+      padding-left: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .day-header .day-total {
+      margin-left: auto;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-primary); }
+    ::-webkit-scrollbar-thumb { background: var(--gold-dark); border-radius: 3px; }
+
+    /* Print styles for PDF fallback */
+    @media print {
+      body { background: white; color: black; }
+      .actions, .expert-section, .filters, .tx-actions, header .datetime-display { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">✦ Maruf Ledger</div>
+      <div class="subtitle"> হিসাব ব্যবস্থাপনা</div>
+      <div class="datetime-display">
+        ঢাকা সময়: <span id="live-time">—</span>
+      </div>
+    </header>
+
+    <!-- Balance Summary -->
+    <div class="balance-grid">
+      <div class="balance-card income">
+        <div class="label">মোট আয়</div>
+        <div class="amount" id="total-income">৳ ০</div>
+      </div>
+      <div class="balance-card expense">
+        <div class="label">মোট ব্যয়</div>
+        <div class="amount" id="total-expense">৳ ০</div>
+      </div>
+      <div class="balance-card net">
+        <div class="label">নিট ব্যালেন্স</div>
+        <div class="amount" id="net-balance">৳ ০</div>
+      </div>
+      <div class="balance-card">
+        <div class="label">ক্যাশ ব্যালেন্স</div>
+        <div class="amount" id="cash-balance">৳ ০</div>
+      </div>
+      <div class="balance-card">
+        <div class="label">ব্যাংক ব্যালেন্স</div>
+        <div class="amount" id="bank-balance">৳ ০</div>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="actions">
+      <button class="action-btn plus" onclick="openModal('cash_in')">
+        <span class="icon">＋</span>
+        <div class="title">ক্যাশ ইন</div>
+        <div class="desc">নগদ আয়</div>
+      </button>
+      <button class="action-btn plus" onclick="openModal('bank_in')">
+        <span class="icon">＋</span>
+        <div class="title">ব্যাংক ইন</div>
+        <div class="desc">ব্যাংকে জমা</div>
+      </button>
+      <button class="action-btn minus" onclick="openModal('cash_out')">
+        <span class="icon">−</span>
+        <div class="title">ক্যাশ আউট</div>
+        <div class="desc">নগদ ব্যয়</div>
+      </button>
+      <button class="action-btn minus" onclick="openModal('bank_out')">
+        <span class="icon">−</span>
+        <div class="title">ব্যাংক আউট</div>
+        <div class="desc">ব্যাংক ব্যয়</div>
+      </button>
+    </div>
+
+    <!-- Transactions -->
+    <div class="section-title">লেনদেনের তালিকা</div>
+
+    <div class="filters">
+      <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">সব</button>
+      <button class="filter-btn" data-filter="cash_in" onclick="setFilter('cash_in')">ক্যাশ ইন</button>
+      <button class="filter-btn" data-filter="bank_in" onclick="setFilter('bank_in')">ব্যাংক ইন</button>
+      <button class="filter-btn" data-filter="cash_out" onclick="setFilter('cash_out')">ক্যাশ আউট</button>
+      <button class="filter-btn" data-filter="bank_out" onclick="setFilter('bank_out')">ব্যাংক আউট</button>
+      <input type="date" class="date-filter" id="date-filter" onchange="setDateFilter(this.value)">
+      <button class="filter-btn" onclick="clearDateFilter()">তারিখ মুছুন</button>
+    </div>
+
+    <div class="tx-list" id="tx-list">
+      <!-- Transactions will be rendered here -->
+    </div>
+
+    <!-- Expert Button -->
+    <div class="expert-section">
+      <button class="expert-btn" onclick="generateExpertPDF()">✦ Expert Report · PDF</button>
+      <p class="expert-hint">সব হিসাব যোগ-বিয়োগ করে সময়সহ নির্ভুল PDF তৈরি করবে · ক্লাউডে সেভ ও প্রিন্ট হবে</p>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal-overlay" id="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-title">লেনদেন যোগ করুন</h3>
+        <button class="modal-close" onclick="closeModal()">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="tx-form" onsubmit="submitTransaction(event)">
+          <input type="hidden" id="tx-type">
+          <input type="hidden" id="edit-id">
+
+          <div class="form-group">
+            <label>টাকার পরিমাণ (৳) *</label>
+            <input type="number" id="amount" min="1" step="0.01" required placeholder="যেমন: ৫০০০০">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>ম্যানেজার *</label>
+              <input type="text" id="manager" required placeholder="ম্যানেজারের নাম">
+            </div>
+            <div class="form-group">
+              <label>ক্লায়েন্টের নাম</label>
+              <input type="text" id="client" placeholder="ক্লায়েন্টের নাম">
+            </div>
+          </div>
+
+          <div class="form-group" id="method-group" style="display:none;">
+            <label>কীভাবে (পদ্ধতি)</label>
+            <input type="text" id="method" placeholder="যেমন: বিকাশ, নগদ, চেক, RTGS">
+          </div>
+
+          <div class="form-group">
+            <label>পারপাস / উদ্দেশ্য *</label>
+            <input type="text" id="purpose" required placeholder="কী উদ্দেশ্যে">
+          </div>
+
+          <div class="form-group">
+            <label>কার পারপাসে / কাকে</label>
+            <input type="text" id="for_whom" placeholder="কার জন্য / কাকে দেওয়া হয়েছে">
+          </div>
+
+          <div class="form-group">
+            <label>বিস্তারিত কারণ / নোট</label>
+            <textarea id="reason" placeholder="পূর্ণ বিবরণ লিখুন..."></textarea>
+          </div>
+
+          <button type="submit" class="submit-btn" id="submit-btn">সংরক্ষণ করুন</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ========== Firebase Initialization ==========
+    const firebaseConfig = {
+      apiKey: "AIzaSyD6EmgqIAjpqUI3tXi5R67Or_XS5d690w8",
+      authDomain: "maruf-57de2.firebaseapp.com",
+      projectId: "maruf-57de2",
+      storageBucket: "maruf-57de2.firebasestorage.app",
+      messagingSenderId: "447688819741",
+      appId: "1:447688819741:web:c0cf3f406fd4df427c72f4",
+      measurementId: "G-F0PW2EWYYX"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const storage = firebase.storage();
+
+    // ========== Data & Storage ==========
+    let transactions = [];
+    let currentFilter = 'all';
+    let currentDateFilter = '';
+
+    // Firestore থেকে রিয়েলটাইম ডাটা লোড
+    function loadData() {
+      db.collection("transactions").onSnapshot((snapshot) => {
+        transactions = [];
+        snapshot.forEach((doc) => {
+          transactions.push({ id: doc.id, ...doc.data() });
+        });
+        updateSummary();
+        renderTransactions();
+      }, (error) => {
+        console.error("Firestore Error:", error);
+        showToast("ডাটা লোড করতে সমস্যা হয়েছে");
+      });
+    }
+
+    // ========== Dhaka Time ==========
+    function getDhakaNow() {
+      return new Date().toLocaleString('en-CA', {
+        timeZone: 'Asia/Dhaka',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      }).replace(',', '');
+    }
+
+    function getDhakaDateKey(isoOrLocal) {
+      const d = new Date(isoOrLocal || Date.now());
+      return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    }
+
+    function formatDhakaDisplay(iso) {
+      try {
+        const d = new Date(iso);
+        return d.toLocaleString('bn-BD', {
+          timeZone: 'Asia/Dhaka',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true
+        });
+      } catch {
+        return iso;
+      }
+    }
+
+    function formatBnNumber(n) {
+      return new Intl.NumberFormat('bn-BD').format(Math.round(n * 100) / 100);
+    }
+
+    // Live clock
+    function updateLiveTime() {
+      const el = document.getElementById('live-time');
+      if (el) {
+        el.textContent = new Date().toLocaleString('bn-BD', {
+          timeZone: 'Asia/Dhaka',
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: true
+        });
+      }
+    }
+    setInterval(updateLiveTime, 1000);
+    updateLiveTime();
+
+    // ========== Calculations ==========
+    function calcBalances() {
+      let cashIn = 0, cashOut = 0, bankIn = 0, bankOut = 0;
+      transactions.forEach(t => {
+        const a = parseFloat(t.amount) || 0;
+        if (t.type === 'cash_in') cashIn += a;
+        else if (t.type === 'cash_out') cashOut += a;
+        else if (t.type === 'bank_in') bankIn += a;
+        else if (t.type === 'bank_out') bankOut += a;
+      });
+      return {
+        totalIncome: cashIn + bankIn,
+        totalExpense: cashOut + bankOut,
+        net: (cashIn + bankIn) - (cashOut + bankOut),
+        cash: cashIn - cashOut,
+        bank: bankIn - bankOut
+      };
+    }
+
+    function updateSummary() {
+      const b = calcBalances();
+      document.getElementById('total-income').textContent = '৳ ' + formatBnNumber(b.totalIncome);
+      document.getElementById('total-expense').textContent = '৳ ' + formatBnNumber(b.totalExpense);
+      document.getElementById('net-balance').textContent = '৳ ' + formatBnNumber(b.net);
+      document.getElementById('cash-balance').textContent = '৳ ' + formatBnNumber(b.cash);
+      document.getElementById('bank-balance').textContent = '৳ ' + formatBnNumber(b.bank);
+    }
+
+    // ========== Rendering ==========
+    const typeLabels = {
+      cash_in: 'ক্যাশ ইন',
+      bank_in: 'ব্যাংক ইন',
+      cash_out: 'ক্যাশ আউট',
+      bank_out: 'ব্যাংক আউট'
+    };
+
+    function renderTransactions() {
+      const list = document.getElementById('tx-list');
+      let filtered = [...transactions];
+
+      if (currentFilter !== 'all') {
+        filtered = filtered.filter(t => t.type === currentFilter);
+      }
+      if (currentDateFilter) {
+        filtered = filtered.filter(t => getDhakaDateKey(t.timestamp) === currentDateFilter);
+      }
+
+      // Sort newest first
+      filtered.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+      if (filtered.length === 0) {
+        list.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">📋</div>
+            <p>কোনো লেনদেন নেই</p>
+            <p style="font-size:0.85rem;margin-top:6px;">উপরের + বা − বাটনে ক্লিক করে যোগ করুন</p>
+          </div>`;
+        return;
+      }
+
+      // Group by date
+      const groups = {};
+      filtered.forEach(t => {
+        const key = getDhakaDateKey(t.timestamp);
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(t);
+      });
+
+      const sortedKeys = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+
+      let html = '';
+      sortedKeys.forEach(dateKey => {
+        const dayTx = groups[dateKey];
+        let dayIn = 0, dayOut = 0;
+        dayTx.forEach(t => {
+          const a = parseFloat(t.amount) || 0;
+          if (t.type.endsWith('_in')) dayIn += a;
+          else dayOut += a;
+        });
+
+        const dateDisplay = new Date(dateKey + 'T12:00:00').toLocaleDateString('bn-BD', {
+          timeZone: 'Asia/Dhaka',
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric'
+        });
+
+        html += `<div class="day-group">
+          <div class="day-header">
+            <span>📅 ${dateDisplay}</span>
+            <span class="day-total">আয় ৳${formatBnNumber(dayIn)} · ব্যয় ৳${formatBnNumber(dayOut)}</span>
+          </div>`;
+
+        dayTx.forEach(t => {
+          const isIn = t.type.endsWith('_in');
+          html += `
+            <div class="tx-card">
+              <div class="tx-icon ${isIn ? 'in' : 'out'}">${isIn ? '＋' : '−'}</div>
+              <div class="tx-details">
+                <h4>${typeLabels[t.type]} · ${t.purpose || '—'}</h4>
+                <div class="meta">
+                  <span>👤 ${t.manager || '—'}</span>
+                  ${t.client ? `<span>🏢 ${t.client}</span>` : ''}
+                  ${t.for_whom ? `<span>🎯 ${t.for_whom}</span>` : ''}
+                  ${t.method ? `<span>💳 ${t.method}</span>` : ''}
+                  ${t.reason ? `<span>📝 ${t.reason.substring(0, 40)}${t.reason.length > 40 ? '…' : ''}</span>` : ''}
+                </div>
+                <div class="tx-actions">
+                  <button onclick="editTransaction('${t.id}')">সম্পাদনা</button>
+                  <button class="delete" onclick="deleteTransaction('${t.id}')">মুছুন</button>
+                </div>
+              </div>
+              <div>
+                <div class="tx-amount ${isIn ? 'in' : 'out'}">${isIn ? '+' : '−'} ৳${formatBnNumber(t.amount)}</div>
+                <div class="tx-time">${formatDhakaDisplay(t.timestamp)}</div>
+              </div>
+            </div>`;
+        });
+        html += '</div>';
+      });
+
+      list.innerHTML = html;
+    }
+
+    // ========== Modal ==========
+    function openModal(type, editId = null) {
+      const overlay = document.getElementById('modal-overlay');
+      const form = document.getElementById('tx-form');
+      form.reset();
+      document.getElementById('tx-type').value = type;
+      document.getElementById('edit-id').value = editId || '';
+
+      const titles = {
+        cash_in: 'ক্যাশ ইন · নগদ আয়',
+        bank_in: 'ব্যাংক ইন · ব্যাংকে জমা',
+        cash_out: 'ক্যাশ আউট · নগদ ব্যয়',
+        bank_out: 'ব্যাংক আউট · ব্যাংক ব্যয়'
+      };
+      document.getElementById('modal-title').textContent = titles[type] || 'লেনদেন';
+      document.getElementById('submit-btn').textContent = editId ? 'আপডেট করুন' : 'সংরক্ষণ করুন';
+
+      // Show method only for bank
+      document.getElementById('method-group').style.display = (type === 'bank_in' || type === 'bank_out') ? 'block' : 'none';
+
+      if (editId) {
+        const t = transactions.find(x => x.id === editId);
+        if (t) {
+          document.getElementById('amount').value = t.amount;
+          document.getElementById('manager').value = t.manager || '';
+          document.getElementById('client').value = t.client || '';
+          document.getElementById('method').value = t.method || '';
+          document.getElementById('purpose').value = t.purpose || '';
+          document.getElementById('for_whom').value = t.for_whom || '';
+          document.getElementById('reason').value = t.reason || '';
+        }
+      }
+
+      overlay.classList.add('active');
+      setTimeout(() => document.getElementById('amount').focus(), 100);
+    }
+
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.remove('active');
+    }
+
+    document.getElementById('modal-overlay').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-overlay') closeModal();
+    });
+
+    // ========== Firebase CRUD Actions ==========
+    function submitTransaction(e) {
+      e.preventDefault();
+      const type = document.getElementById('tx-type').value;
+      const editId = document.getElementById('edit-id').value;
+      const amount = parseFloat(document.getElementById('amount').value);
+
+      if (!amount || amount <= 0) {
+        showToast('সঠিক টাকার পরিমাণ দিন');
+        return;
+      }
+
+      const data = {
+        type,
+        amount,
+        manager: document.getElementById('manager').value.trim(),
+        client: document.getElementById('client').value.trim(),
+        method: document.getElementById('method').value.trim(),
+        purpose: document.getElementById('purpose').value.trim(),
+        for_whom: document.getElementById('for_whom').value.trim(),
+        reason: document.getElementById('reason').value.trim(),
+        timestamp: new Date().toISOString()
+      };
+
+      if (editId) {
+        db.collection("transactions").doc(editId).update(data)
+          .then(() => showToast('লেনদেন আপডেট হয়েছে'))
+          .catch((err) => showToast('আপডেট ব্যর্থ হয়েছে'));
+      } else {
+        db.collection("transactions").add(data)
+          .then(() => showToast('লেনদেন সংরক্ষিত হয়েছে'))
+          .catch((err) => showToast('সংরক্ষণ ব্যর্থ হয়েছে'));
+      }
+
+      closeModal();
+    }
+
+    function editTransaction(id) {
+      const t = transactions.find(x => x.id === id);
+      if (t) openModal(t.type, id);
+    }
+
+    function deleteTransaction(id) {
+      if (!confirm('এই লেনদেন মুছে ফেলতে চান?')) return;
+      db.collection("transactions").doc(id).delete()
+        .then(() => showToast('লেনদেন মুছে ফেলা হয়েছে'))
+        .catch((err) => showToast('মুছতে ব্যর্থ হয়েছে'));
+    }
+
+    // ========== Filters ==========
+    function setFilter(f) {
+      currentFilter = f;
+      document.querySelectorAll('.filter-btn[data-filter]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === f);
+      });
+      renderTransactions();
+    }
+
+    function setDateFilter(val) {
+      currentDateFilter = val;
+      renderTransactions();
+    }
+
+    function clearDateFilter() {
+      currentDateFilter = '';
+      document.getElementById('date-filter').value = '';
+      renderTransactions();
+    }
+
+    // ========== Toast ==========
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    // ========== Expert PDF with Firebase Storage ==========
+    function generateExpertPDF() {
+      if (transactions.length === 0) {
+        showToast('কোনো লেনদেন নেই · PDF তৈরি করা যাবে না');
+        return;
+      }
+
+      // English labels only — jsPDF default font cannot render Bengali
+      const pdfTypeLabels = {
+        cash_in: 'Cash In',
+        bank_in: 'Bank In',
+        cash_out: 'Cash Out',
+        bank_out: 'Bank Out'
+      };
+
+      try {
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          showToast('PDF লাইব্রেরি লোড হয়নি · পেজ রিফ্রেশ করুন');
+          return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+        const pageW = doc.internal.pageSize.getWidth();
+        const margin = 14;
+        let y = 18;
+        const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
+
+        // Header
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(18);
+        doc.setTextColor(180, 140, 40);
+        doc.text('MARUF LEDGER', pageW / 2, y, { align: 'center' });
+        y += 8;
+        doc.setFontSize(11);
+        doc.setTextColor(80, 80, 80);
+        doc.text('Expert Accounting Report', pageW / 2, y, { align: 'center' });
+        y += 6;
+        doc.setFontSize(9);
+        doc.setTextColor(100, 100, 100);
+        const reportTime = new Date().toLocaleString('en-GB', {
+          timeZone: 'Asia/Dhaka',
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        }) + ' (Dhaka)';
+        doc.text('Generated: ' + reportTime, pageW / 2, y, { align: 'center' });
+        y += 10;
+
+        // Line
+        doc.setDrawColor(180, 140, 40);
+        doc.setLineWidth(0.4);
+        doc.line(margin, y, pageW - margin, y);
+        y += 10;
+
+        // Summary
+        const b = calcBalances();
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.setTextColor(40, 40, 40);
+        doc.text('SUMMARY', margin, y);
+        y += 7;
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        [
+          `Total Income (Cash + Bank):  BDT ${fmt(b.totalIncome)}`,
+          `Total Expense (Cash + Bank): BDT ${fmt(b.totalExpense)}`,
+          `Net Balance:                 BDT ${fmt(b.net)}`,
+          `Cash Balance:                BDT ${fmt(b.cash)}`,
+          `Bank Balance:                BDT ${fmt(b.bank)}`
+        ].forEach(line => {
+          doc.text(line, margin + 2, y);
+          y += 6;
+        });
+        y += 6;
+
+        // Group by day
+        const sorted = [...transactions].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+        const groups = {};
+        sorted.forEach(t => {
+          const key = getDhakaDateKey(t.timestamp);
+          if (!groups[key]) groups[key] = [];
+          groups[key].push(t);
+        });
+        const dateKeys = Object.keys(groups).sort();
+
+        dateKeys.forEach((dateKey) => {
+          if (y > 250) {
+            doc.addPage();
+            y = 18;
+          }
+
+          const dayTx = groups[dateKey];
+          let dayIn = 0, dayOut = 0;
+          dayTx.forEach(t => {
+            const a = parseFloat(t.amount) || 0;
+            if (t.type.endsWith('_in')) dayIn += a;
+            else dayOut += a;
+          });
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10);
+          doc.setTextColor(180, 140, 40);
+          doc.text(`Date: ${dateKey}  |  In: ${fmt(dayIn)}  Out: ${fmt(dayOut)}  Net: ${fmt(dayIn - dayOut)}`, margin, y);
+          y += 6;
+
+          const tableBody = dayTx.map(t => {
+            const isIn = t.type.endsWith('_in');
+            const timeStr = new Date(t.timestamp).toLocaleTimeString('en-GB', {
+              timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit', hour12: false
+            });
+            return [
+              timeStr,
+              pdfTypeLabels[t.type] || t.type,
+              String(t.manager || '-').substring(0, 18),
+              String(t.client || '-').substring(0, 14),
+              String(t.purpose || '-').substring(0, 18),
+              String(t.for_whom || t.method || '-').substring(0, 14),
+              isIn ? fmt(t.amount) : '',
+              !isIn ? fmt(t.amount) : ''
+            ];
+          });
+
+          doc.autoTable({
+            startY: y,
+            head: [['Time', 'Type', 'Manager', 'Client', 'Purpose', 'For/Method', 'Income', 'Expense']],
+            body: tableBody,
+            margin: { left: margin, right: margin },
+            styles: {
+              fontSize: 7.5,
+              cellPadding: 2,
+              textColor: [40, 40, 40],
+              lineColor: [200, 200, 200],
+              lineWidth: 0.1
+            },
+            headStyles: {
+              fillColor: [40, 40, 50],
+              textColor: [212, 175, 55],
+              fontStyle: 'bold',
+              fontSize: 7.5
+            },
+            alternateRowStyles: {
+              fillColor: [248, 248, 250]
+            },
+            columnStyles: {
+              0: { cellWidth: 16 },
+              1: { cellWidth: 22 },
+              6: { halign: 'right', textColor: [30, 140, 60] },
+              7: { halign: 'right', textColor: [180, 40, 40] }
+            }
+          });
+
+          y = doc.lastAutoTable.finalY + 10;
+        });
+
+        if (y > 250) {
+          doc.addPage();
+          y = 18;
+        }
+        doc.setDrawColor(180, 140, 40);
+        doc.line(margin, y, pageW - margin, y);
+        y += 8;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.setTextColor(40, 40, 40);
+        doc.text('FINAL TOTALS', margin, y);
+        y += 7;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.text(`Total Income:  BDT ${fmt(b.totalIncome)}`, margin, y); y += 6;
+        doc.text(`Total Expense: BDT ${fmt(b.totalExpense)}`, margin, y); y += 6;
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(180, 140, 40);
+        doc.text(`Net Balance:   BDT ${fmt(b.net)}`, margin, y);
+
+        // Page numbers
+        const pageCount = doc.internal.getNumberOfPages();
+        for (let i = 1; i <= pageCount; i++) {
+          doc.setPage(i);
+          doc.setFontSize(8);
+          doc.setTextColor(150, 150, 150);
+          doc.text(`Page ${i} of ${pageCount}`, pageW / 2, 290, { align: 'center' });
+        }
+
+        // 1) Always download locally FIRST
+        const fileName = `Maruf_Ledger_Report_${getDhakaDateKey()}.pdf`;
+        doc.save(fileName);
+        showToast('PDF ডাউনলোড শুরু হয়েছে ✓');
+
+        // 2) Optional: upload to Firebase Storage (does not block download)
+        try {
+          const pdfBlob = doc.output('blob');
+          const storagePath = `PDF_Reports/Ledger_Report_${getDhakaDateKey()}_${Date.now()}.pdf`;
+          storage.ref(storagePath).put(pdfBlob)
+            .then(() => showToast('PDF ক্লাউডেও সেভ হয়েছে'))
+            .catch(err => console.error('Storage Error:', err));
+        } catch (e) {
+          console.error('Storage setup error:', e);
+        }
+
+      } catch (err) {
+        console.error('PDF Generation Error:', err);
+        showToast('PDF তৈরি ব্যর্থ: ' + (err.message || 'Unknown error'));
+      }
+    }
+
+    // ========== Init ==========
+    loadData();
+  </script>
+</body>
+</html>
